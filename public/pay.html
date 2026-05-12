@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>결제 - NicePay 데모</title>
+  <style>
+    body { font-family: sans-serif; max-width: 480px; margin: 60px auto; padding: 0 20px; }
+    h1 { font-size: 1.4rem; margin-bottom: 24px; }
+    label { display: block; margin-bottom: 4px; font-size: 0.9rem; color: #555; }
+    input { width: 100%; padding: 10px; margin-bottom: 16px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; font-size: 1rem; }
+    .bid-box { background: #f3f4f6; padding: 12px; border-radius: 6px; margin-bottom: 20px; font-size: 0.85rem; word-break: break-all; }
+    button { width: 100%; padding: 12px; background: #16a34a; color: #fff; border: none; border-radius: 6px; font-size: 1rem; cursor: pointer; }
+    button:disabled { background: #86efac; cursor: not-allowed; }
+    #result { margin-top: 16px; padding: 12px; border-radius: 6px; font-size: 0.9rem; }
+    .success { background: #d1fae5; color: #065f46; }
+    .error { background: #fee2e2; color: #991b1b; }
+    nav { margin-bottom: 24px; font-size: 0.9rem; }
+    nav a { margin-right: 12px; color: #2563eb; }
+    a.link { color: #2563eb; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <nav><a href="/">빌링키 발급</a><a href="/pay">결제</a><a href="/history">결제 내역</a></nav>
+  <h1>빌링 결제</h1>
+  <div class="bid-box">
+    <strong>빌링키 (BID):</strong> <span id="bidDisplay">—</span>
+  </div>
+  <form id="payForm">
+    <label>상품명</label>
+    <input type="text" id="goodsName" placeholder="테스트 상품" required>
+    <label>결제 금액 (원)</label>
+    <input type="number" id="amount" placeholder="10000" min="100" required>
+    <button type="submit" id="submitBtn">결제하기</button>
+  </form>
+  <div id="result"></div>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const bid = params.get('bid') || '';
+    document.getElementById('bidDisplay').textContent = bid || '(빌링키 없음 — 먼저 발급해주세요)';
+
+    document.getElementById('payForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!bid) {
+        alert('빌링키가 없습니다. 먼저 빌링키를 발급해주세요.');
+        return;
+      }
+      const btn = document.getElementById('submitBtn');
+      const resultEl = document.getElementById('result');
+      btn.disabled = true;
+      btn.textContent = '결제 처리 중...';
+      resultEl.className = '';
+      resultEl.textContent = '';
+
+      const orderId = 'PAY_' + Date.now();
+      try {
+        const res = await fetch('/api/payment/charge', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            bid,
+            orderId,
+            amount: Number(document.getElementById('amount').value),
+            goodsName: document.getElementById('goodsName').value.trim(),
+          }),
+        });
+        const data = await res.json();
+        if (data.success) {
+          resultEl.className = 'success';
+          resultEl.innerHTML = `
+            결제 성공!<br>
+            TID: ${data.tid}<br>
+            주문번호: ${data.orderId}<br>
+            금액: ${data.amount.toLocaleString()}원<br><br>
+            <a class="link" href="/history">결제 내역 보기 →</a>
+          `;
+        } else {
+          resultEl.className = 'error';
+          resultEl.textContent = `오류: ${data.message}`;
+        }
+      } catch (err) {
+        resultEl.className = 'error';
+        resultEl.textContent = `네트워크 오류: ${err.message}`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '결제하기';
+      }
+    });
+  </script>
+</body>
+</html>

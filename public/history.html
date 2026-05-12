@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>결제 내역 - NicePay 데모</title>
+  <style>
+    body { font-family: sans-serif; max-width: 800px; margin: 60px auto; padding: 0 20px; }
+    h1 { font-size: 1.4rem; margin-bottom: 24px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th { background: #f3f4f6; padding: 10px 12px; text-align: left; border-bottom: 2px solid #e5e7eb; }
+    td { padding: 10px 12px; border-bottom: 1px solid #e5e7eb; vertical-align: middle; }
+    tr:hover td { background: #f9fafb; }
+    .badge-paid { background: #d1fae5; color: #065f46; padding: 2px 8px; border-radius: 9999px; font-size: 0.8rem; }
+    .badge-cancelled { background: #fee2e2; color: #991b1b; padding: 2px 8px; border-radius: 9999px; font-size: 0.8rem; }
+    button.cancel-btn { padding: 4px 12px; background: #ef4444; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-size: 0.85rem; }
+    button.cancel-btn:disabled { background: #fca5a5; cursor: not-allowed; }
+    .empty { color: #9ca3af; text-align: center; padding: 40px 0; }
+    nav { margin-bottom: 24px; font-size: 0.9rem; }
+    nav a { margin-right: 12px; color: #2563eb; }
+  </style>
+</head>
+<body>
+  <nav><a href="/">빌링키 발급</a><a href="/pay">결제</a><a href="/history">결제 내역</a></nav>
+  <h1>결제 내역</h1>
+  <div id="tableContainer"></div>
+
+  <script>
+    async function loadHistory() {
+      const container = document.getElementById('tableContainer');
+      try {
+        const res = await fetch('/api/payment/history');
+        const payments = await res.json();
+
+        if (payments.length === 0) {
+          container.innerHTML = '<p class="empty">결제 내역이 없습니다.</p>';
+          return;
+        }
+
+        const rows = payments.map((p) => `
+          <tr data-tid="${p.tid}">
+            <td style="font-size:0.8rem;color:#6b7280">${p.tid}</td>
+            <td>${p.goodsName}</td>
+            <td>${p.amount.toLocaleString()}원</td>
+            <td><span class="badge-${p.status}">${p.status === 'paid' ? '결제완료' : '취소됨'}</span></td>
+            <td style="font-size:0.8rem;color:#6b7280">${new Date(p.createdAt).toLocaleString('ko-KR')}</td>
+            <td>
+              <button class="cancel-btn" data-tid="${p.tid}" ${p.status === 'cancelled' ? 'disabled' : ''}>
+                ${p.status === 'cancelled' ? '취소됨' : '취소'}
+              </button>
+            </td>
+          </tr>
+        `).join('');
+
+        container.innerHTML = `
+          <table>
+            <thead>
+              <tr><th>TID</th><th>상품명</th><th>금액</th><th>상태</th><th>일시</th><th>액션</th></tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        `;
+
+        container.querySelectorAll('.cancel-btn:not([disabled])').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const tid = btn.dataset.tid;
+            if (!confirm(`TID ${tid} 결제를 취소하시겠습니까?`)) return;
+            btn.disabled = true;
+            btn.textContent = '처리 중...';
+            try {
+              const res = await fetch('/api/payment/cancel', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ tid, reason: '고객요청' }),
+              });
+              const data = await res.json();
+              if (data.success) {
+                alert(`취소 완료. 취소금액: ${data.cancelAmount.toLocaleString()}원`);
+                loadHistory();
+              } else {
+                alert(`취소 실패: ${data.message}`);
+                btn.disabled = false;
+                btn.textContent = '취소';
+              }
+            } catch (err) {
+              alert(`네트워크 오류: ${err.message}`);
+              btn.disabled = false;
+              btn.textContent = '취소';
+            }
+          });
+        });
+      } catch (err) {
+        container.innerHTML = `<p class="empty">오류: ${err.message}</p>`;
+      }
+    }
+
+    loadHistory();
+  </script>
+</body>
+</html>

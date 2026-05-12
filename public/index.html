@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>빌링키 발급 - NicePay 데모</title>
+  <style>
+    body { font-family: sans-serif; max-width: 480px; margin: 60px auto; padding: 0 20px; }
+    h1 { font-size: 1.4rem; margin-bottom: 24px; }
+    label { display: block; margin-bottom: 4px; font-size: 0.9rem; color: #555; }
+    input { width: 100%; padding: 10px; margin-bottom: 16px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; font-size: 1rem; }
+    button { width: 100%; padding: 12px; background: #2563eb; color: #fff; border: none; border-radius: 6px; font-size: 1rem; cursor: pointer; }
+    button:disabled { background: #93c5fd; cursor: not-allowed; }
+    #result { margin-top: 16px; padding: 12px; border-radius: 6px; font-size: 0.9rem; }
+    .success { background: #d1fae5; color: #065f46; }
+    .error { background: #fee2e2; color: #991b1b; }
+    nav { margin-bottom: 24px; font-size: 0.9rem; }
+    nav a { margin-right: 12px; color: #2563eb; }
+  </style>
+</head>
+<body>
+  <nav><a href="/">빌링키 발급</a><a href="/pay">결제</a><a href="/history">결제 내역</a></nav>
+  <h1>빌링키 발급</h1>
+  <form id="billingForm">
+    <label>카드번호</label>
+    <input type="text" id="cardNo" placeholder="4567890123456789" maxlength="16" required>
+    <label>유효기간 (YYMM)</label>
+    <input type="text" id="cardExpire" placeholder="2612" maxlength="4" required>
+    <label>생년월일 6자리 (개인) / 사업자번호 10자리 (법인)</label>
+    <input type="text" id="cardBirth" placeholder="900101" maxlength="10" required>
+    <label>비밀번호 앞 2자리</label>
+    <input type="password" id="cardPwd" placeholder="11" maxlength="2" required>
+    <button type="submit" id="submitBtn">빌링키 발급</button>
+  </form>
+  <div id="result"></div>
+
+  <script>
+    document.getElementById('billingForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('submitBtn');
+      const resultEl = document.getElementById('result');
+      btn.disabled = true;
+      btn.textContent = '처리 중...';
+      resultEl.className = '';
+      resultEl.textContent = '';
+
+      const orderId = 'BILL_' + Date.now();
+      try {
+        const res = await fetch('/api/billing/issue', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            cardNo: document.getElementById('cardNo').value.trim(),
+            cardExpire: document.getElementById('cardExpire').value.trim(),
+            cardBirth: document.getElementById('cardBirth').value.trim(),
+            cardPwd: document.getElementById('cardPwd').value.trim(),
+            orderId,
+          }),
+        });
+        const data = await res.json();
+        if (data.success) {
+          resultEl.className = 'success';
+          resultEl.textContent = `빌링키 발급 성공! BID: ${data.bid}`;
+          setTimeout(() => {
+            window.location.href = `/pay?bid=${encodeURIComponent(data.bid)}`;
+          }, 1200);
+        } else {
+          resultEl.className = 'error';
+          resultEl.textContent = `오류: ${data.message}`;
+        }
+      } catch (err) {
+        resultEl.className = 'error';
+        resultEl.textContent = `네트워크 오류: ${err.message}`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '빌링키 발급';
+      }
+    });
+  </script>
+</body>
+</html>
