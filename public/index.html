@@ -46,14 +46,16 @@
 
       const orderId = 'BILL_' + Date.now();
       try {
+        const cardExpire = document.getElementById('cardExpire').value.trim(); // YYMM
         const res = await fetch('/api/billing/issue', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             cardNo: document.getElementById('cardNo').value.trim(),
-            cardExpire: document.getElementById('cardExpire').value.trim(),
-            cardBirth: document.getElementById('cardBirth').value.trim(),
-            cardPwd: document.getElementById('cardPwd').value.trim(),
+            expYear: cardExpire.substring(0, 2),   // YY
+            expMonth: cardExpire.substring(2, 4),  // MM
+            idNo: document.getElementById('cardBirth').value.trim(),
+            cardPw: document.getElementById('cardPwd').value.trim(),
             orderId,
           }),
         });

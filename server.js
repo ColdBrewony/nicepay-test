@@ -18,14 +18,15 @@ function nicepayAuth() {
   return 'Basic ' + Buffer.from(`${NICEPAY_CLIENT_ID}:${NICEPAY_SECRET_KEY}`).toString('base64');
 }
 
-function encryptCardData({ cardNo, cardExpire, cardPwd, cardBirth }) {
-  const key = process.env.NICEPAY_RSA_PUBLIC_KEY;
-  const plaintext = `cardNo=${cardNo}&cardExpire=${cardExpire}&cardPwd=${cardPwd}&cardBirth=${cardBirth}`;
-  const encrypted = crypto.publicEncrypt(
-    { key, padding: crypto.constants.RSA_PKCS1_OAEP_PADDING },
-    Buffer.from(plaintext, 'utf-8')
-  );
-  return encrypted.toString('base64');
+// AES-128-ECB 암호화 (NicePay 스펙)
+// 키: SecretKey 앞 16자리, 결과: Hex 인코딩
+function encryptCardData({ cardNo, expYear, expMonth, idNo, cardPw }) {
+  const secretKey = process.env.NICEPAY_SECRET_KEY;
+  const key = Buffer.from(secretKey.substring(0, 16), 'utf-8');
+  const plaintext = `cardNo=${cardNo}&expYear=${expYear}&expMonth=${expMonth}&idNo=${idNo}&cardPw=${cardPw}`;
+  const cipher = crypto.createCipheriv('aes-128-ecb', key, Buffer.alloc(0));
+  const encrypted = Buffer.concat([cipher.update(Buffer.from(plaintext, 'utf-8')), cipher.final()]);
+  return encrypted.toString('hex');
 }
 
 // 정적 페이지 라우트
@@ -35,19 +36,22 @@ app.get('/history', (req, res) => res.sendFile(path.join(__dirname, 'public', 'h
 
 // API: 빌링키 발급
 app.post('/api/billing/issue', async (req, res) => {
-  const { cardNo, cardExpire, cardPwd, cardBirth, orderId } = req.body;
+  const { cardNo, expYear, expMonth, idNo, cardPw, orderId } = req.body;
   try {
-    const encData = encryptCardData({ cardNo, cardExpire, cardPwd, cardBirth });
+    const encData = encryptCardData({ cardNo, expYear, expMonth, idNo, cardPw });
     const response = await fetch(`${NICEPAY_BASE_URL}/v1/subscribe/regist`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: nicepayAuth() },
-      body: JSON.stringify({ encData, orderId, cardQuota: '0' }),
+      body: JSON.stringify({ encData, orderId }),
     });
     const data = await response.json();
-    if (data.resultCode !== '0000') {
-      return res.status(400).json({ success: false, message: data.resultMsg });
+    const resultCode = data.resultCode || data.ResultCode;
+    const resultMsg = data.resultMsg || data.ResultMsg;
+    const bid = data.bid || data.BID;
+    if (resultCode !== '0000') {
+      return res.status(400).json({ success: false, message: resultMsg });
     }
-    res.json({ success: true, bid: data.bid });
+    res.json({ success: true, bid });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }

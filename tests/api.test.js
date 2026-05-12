@@ -1,11 +1,8 @@
-const { generateKeyPairSync } = require('crypto');
 const request = require('supertest');
 
-// 테스트용 RSA 키 쌍 생성 (실제 NicePay 키 불필요)
-const { publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
-process.env.NICEPAY_RSA_PUBLIC_KEY = publicKey.export({ type: 'spki', format: 'pem' });
+// AES-128 키는 16바이트여야 함 (SecretKey 앞 16자리 사용)
 process.env.NICEPAY_CLIENT_ID = 'test_client_id';
-process.env.NICEPAY_SECRET_KEY = 'test_secret_key';
+process.env.NICEPAY_SECRET_KEY = 'test1234567890ab'; // 16자리 테스트 키
 
 // fetch를 모킹
 global.fetch = jest.fn();
@@ -28,9 +25,10 @@ describe('POST /api/billing/issue', () => {
 
     const res = await request(app).post('/api/billing/issue').send({
       cardNo: '4567890123456789',
-      cardExpire: '2612',
-      cardPwd: '11',
-      cardBirth: '900101',
+      expYear: '26',
+      expMonth: '12',
+      idNo: '900101',
+      cardPw: '11',
       orderId: 'ORDER_TEST_001',
     });
 
@@ -47,9 +45,10 @@ describe('POST /api/billing/issue', () => {
 
     const res = await request(app).post('/api/billing/issue').send({
       cardNo: '0000000000000000',
-      cardExpire: '2612',
-      cardPwd: '11',
-      cardBirth: '900101',
+      expYear: '26',
+      expMonth: '12',
+      idNo: '900101',
+      cardPw: '11',
       orderId: 'ORDER_FAIL_001',
     });
 
