@@ -1,0 +1,176 @@
+const { generateKeyPairSync } = require('crypto');
+const request = require('supertest');
+
+// 테스트용 RSA 키 쌍 생성 (실제 NicePay 키 불필요)
+const { publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+process.env.NICEPAY_RSA_PUBLIC_KEY = publicKey.export({ type: 'spki', format: 'pem' });
+process.env.NICEPAY_CLIENT_ID = 'test_client_id';
+process.env.NICEPAY_SECRET_KEY = 'test_secret_key';
+
+// fetch를 모킹
+global.fetch = jest.fn();
+
+const { app, payments } = require('../server');
+
+beforeEach(() => {
+  payments.length = 0;
+  jest.clearAllMocks();
+});
+
+// ─── 빌링키 발급 ────────────────────────────────────────────────────────────
+
+describe('POST /api/billing/issue', () => {
+  test('빌링키 발급 성공', async () => {
+    global.fetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ resultCode: '0000', bid: 'BIL_TEST_001' }),
+    });
+
+    const res = await request(app).post('/api/billing/issue').send({
+      cardNo: '4567890123456789',
+      cardExpire: '2612',
+      cardPwd: '11',
+      cardBirth: '900101',
+      orderId: 'ORDER_TEST_001',
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.bid).toBe('BIL_TEST_001');
+  });
+
+  test('NicePay 오류 시 실패 응답 반환', async () => {
+    global.fetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ resultCode: '2001', resultMsg: '카드번호 오류' }),
+    });
+
+    const res = await request(app).post('/api/billing/issue').send({
+      cardNo: '0000000000000000',
+      cardExpire: '2612',
+      cardPwd: '11',
+      cardBirth: '900101',
+      orderId: 'ORDER_FAIL_001',
+    });
+
+    expect(res.status).toBe(400);
+    expect(res.body.success).toBe(false);
+    expect(res.body.message).toBe('카드번호 오류');
+  });
+});
+
+// ─── 빌링 결제 ──────────────────────────────────────────────────────────────
+
+describe('POST /api/payment/charge', () => {
+  test('결제 성공 후 payments에 저장', async () => {
+    global.fetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        resultCode: '0000',
+        tid: 'NI_TID_001',
+        orderId: 'ORDER_PAY_001',
+        amount: 10000,
+      }),
+    });
+
+    const res = await request(app).post('/api/payment/charge').send({
+      bid: 'BIL_TEST_001',
+      amount: 10000,
+      orderId: 'ORDER_PAY_001',
+      goodsName: '테스트상품',
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.tid).toBe('NI_TID_001');
+    expect(payments).toHaveLength(1);
+    expect(payments[0].status).toBe('paid');
+  });
+
+  test('NicePay 오류 시 실패 응답 반환', async () => {
+    global.fetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ resultCode: '3001', resultMsg: '빌링키 오류' }),
+    });
+
+    const res = await request(app).post('/api/payment/charge').send({
+      bid: 'INVALID_BID',
+      amount: 10000,
+      orderId: 'ORDER_FAIL_002',
+      goodsName: '테스트상품',
+    });
+
+    expect(res.status).toBe(400);
+    expect(res.body.success).toBe(false);
+    expect(payments).toHaveLength(0);
+  });
+});
+
+// ─── 결제 취소 ──────────────────────────────────────────────────────────────
+
+describe('POST /api/payment/cancel', () => {
+  test('결제 취소 성공 후 status 업데이트', async () => {
+    payments.push({
+      tid: 'NI_TID_CANCEL',
+      orderId: 'ORDER_CANCEL_001',
+      amount: 5000,
+      goodsName: '취소테스트',
+      bid: 'BIL_TEST_002',
+      status: 'paid',
+      createdAt: new Date().toISOString(),
+    });
+
+    global.fetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ resultCode: '0000', cancelAmt: 5000 }),
+    });
+
+    const res = await request(app).post('/api/payment/cancel').send({
+      tid: 'NI_TID_CANCEL',
+      reason: '고객요청',
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.cancelAmount).toBe(5000);
+    expect(payments[0].status).toBe('cancelled');
+  });
+
+  test('존재하지 않는 tid 취소 시 404 반환', async () => {
+    const res = await request(app).post('/api/payment/cancel').send({
+      tid: 'NONEXISTENT_TID',
+      reason: '오류테스트',
+    });
+
+    expect(res.status).toBe(404);
+    expect(res.body.success).toBe(false);
+  });
+});
+
+// ─── 결제 내역 ──────────────────────────────────────────────────────────────
+
+describe('GET /api/payment/history', () => {
+  test('빈 목록 반환', async () => {
+    const res = await request(app).get('/api/payment/history');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual([]);
+  });
+
+  test('저장된 결제 목록 반환', async () => {
+    payments.push({
+      tid: 'NI_HIST_001',
+      orderId: 'ORDER_HIST_001',
+      amount: 3000,
+      goodsName: '내역테스트',
+      bid: 'BIL_HIST',
+      status: 'paid',
+      createdAt: '2026-05-12T00:00:00.000Z',
+    });
+
+    const res = await request(app).get('/api/payment/history');
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveLength(1);
+    expect(res.body[0].tid).toBe('NI_HIST_001');
+    expect(res.body[0].status).toBe('paid');
+  });
+});
