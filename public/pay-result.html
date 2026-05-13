@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>결제 결과 - NicePay 데모</title>
+  <style>
+    body { font-family: sans-serif; max-width: 480px; margin: 60px auto; padding: 0 20px; }
+    h1 { font-size: 1.4rem; margin-bottom: 24px; }
+    .result-box { padding: 20px; border-radius: 8px; margin-bottom: 20px; }
+    .success { background: #d1fae5; color: #065f46; }
+    .fail { background: #fee2e2; color: #991b1b; }
+    .detail { margin-top: 12px; font-size: 0.9rem; line-height: 1.8; }
+    a.btn { display: inline-block; margin-top: 4px; padding: 10px 20px; background: #2563eb; color: #fff; border-radius: 6px; text-decoration: none; font-size: 0.9rem; }
+    nav { margin-bottom: 24px; font-size: 0.9rem; }
+    nav a { margin-right: 12px; color: #2563eb; }
+  </style>
+</head>
+<body>
+  <nav><a href="/">빌링키 발급</a><a href="/pay">결제</a><a href="/history">결제 내역</a></nav>
+  <h1>결제 결과</h1>
+  <div id="resultBox"></div>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const status = params.get('status');
+    const tid = params.get('tid') || '';
+    const amount = params.get('amount') || '0';
+    const orderId = params.get('orderId') || '';
+    const message = params.get('message') || '알 수 없는 오류';
+    const box = document.getElementById('resultBox');
+
+    if (status === 'success') {
+      box.innerHTML = `
+        <div class="result-box success">
+          <strong>결제 성공!</strong>
+          <div class="detail">
+            TID: ${tid}<br>
+            주문번호: ${orderId}<br>
+            금액: ${Number(amount).toLocaleString()}원
+          </div>
+        </div>
+        <a class="btn" href="/history">결제 내역 보기 →</a>
+      `;
+    } else {
+      box.innerHTML = `
+        <div class="result-box fail">
+          <strong>결제 실패</strong>
+          <div class="detail">${message}</div>
+        </div>
+        <a class="btn" href="/pay?method=card">다시 시도 →</a>
+      `;
+    }
+  </script>
+</body>
+</html>
