@@ -116,6 +116,36 @@ app.post('/api/payment/cancel', async (req, res) => {
   }
 });
 
+// API: 직접 카드 결제
+app.post('/api/payment/direct', async (req, res) => {
+  const { cardNo, expYear, expMonth, idNo, cardPw, orderId, amount, goodsName } = req.body;
+  try {
+    const encData = encryptCardData({ cardNo, expYear, expMonth, idNo, cardPw });
+    const response = await fetch(`${NICEPAY_BASE_URL}/v1/payments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: nicepayAuth() },
+      body: JSON.stringify({ encData, orderId, amount, goodsName, cardQuota: '0' }),
+    });
+    const data = await response.json();
+    if (data.resultCode !== '0000') {
+      return res.status(400).json({ success: false, message: data.resultMsg });
+    }
+    payments.unshift({
+      tid: data.tid,
+      orderId: data.orderId,
+      amount: data.amount,
+      goodsName,
+      bid: null,
+      method: 'directCard',
+      status: 'paid',
+      createdAt: new Date().toISOString(),
+    });
+    res.json({ success: true, tid: data.tid, amount: data.amount, orderId: data.orderId });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
 // API: 결제 내역 조회
 app.get('/api/payment/history', (req, res) => {
   res.json(payments);

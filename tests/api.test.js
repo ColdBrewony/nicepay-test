@@ -184,3 +184,61 @@ describe('GET /api/config', () => {
     expect(res.body.clientId).toBe('test_client_id');
   });
 });
+
+// ─── 직접 결제 ──────────────────────────────────────────────────────────────
+
+describe('POST /api/payment/direct', () => {
+  test('directCard 결제 성공 후 payments에 저장', async () => {
+    global.fetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        resultCode: '0000',
+        tid: 'NI_DIRECT_001',
+        orderId: 'DIRECT_ORDER_001',
+        amount: 15000,
+      }),
+    });
+
+    const res = await request(app).post('/api/payment/direct').send({
+      cardNo: '4567890123456789',
+      expYear: '26',
+      expMonth: '12',
+      idNo: '900101',
+      cardPw: '11',
+      orderId: 'DIRECT_ORDER_001',
+      amount: 15000,
+      goodsName: '직접입력 테스트',
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.tid).toBe('NI_DIRECT_001');
+    expect(payments).toHaveLength(1);
+    expect(payments[0].method).toBe('directCard');
+    expect(payments[0].status).toBe('paid');
+    expect(payments[0].bid).toBeNull();
+  });
+
+  test('NicePay 오류 시 400 + 실패 응답', async () => {
+    global.fetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ resultCode: '2001', resultMsg: '카드정보 오류' }),
+    });
+
+    const res = await request(app).post('/api/payment/direct').send({
+      cardNo: '0000000000000000',
+      expYear: '26',
+      expMonth: '12',
+      idNo: '900101',
+      cardPw: '11',
+      orderId: 'DIRECT_FAIL_001',
+      amount: 15000,
+      goodsName: '직접입력 실패',
+    });
+
+    expect(res.status).toBe(400);
+    expect(res.body.success).toBe(false);
+    expect(res.body.message).toBe('카드정보 오류');
+    expect(payments).toHaveLength(0);
+  });
+});
