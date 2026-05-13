@@ -37,25 +37,29 @@
           return;
         }
 
-        const rows = payments.map((p) => `
-          <tr data-tid="${p.tid}">
-            <td style="font-size:0.8rem;color:#6b7280">${p.tid}</td>
-            <td>${p.goodsName}</td>
-            <td>${p.amount.toLocaleString()}원</td>
-            <td><span class="badge-${p.status}">${p.status === 'paid' ? '결제완료' : '취소됨'}</span></td>
-            <td style="font-size:0.8rem;color:#6b7280">${new Date(p.createdAt).toLocaleString('ko-KR')}</td>
-            <td>
-              <button class="cancel-btn" data-tid="${p.tid}" ${p.status === 'cancelled' ? 'disabled' : ''}>
-                ${p.status === 'cancelled' ? '취소됨' : '취소'}
-              </button>
-            </td>
-          </tr>
-        `).join('');
+        const rows = payments.map((p) => {
+          const methodLabel = { billing: '빌링키', card: '일반카드', directCard: '직접입력' }[p.method] || p.method || '-';
+          return `
+            <tr data-tid="${p.tid}">
+              <td style="font-size:0.8rem;color:#6b7280">${p.tid}</td>
+              <td>${methodLabel}</td>
+              <td>${p.goodsName}</td>
+              <td>${p.amount.toLocaleString()}원</td>
+              <td><span class="badge-${p.status}">${p.status === 'paid' ? '결제완료' : '취소됨'}</span></td>
+              <td style="font-size:0.8rem;color:#6b7280">${new Date(p.createdAt).toLocaleString('ko-KR')}</td>
+              <td>
+                <button class="cancel-btn" data-tid="${p.tid}" ${p.status === 'cancelled' ? 'disabled' : ''}>
+                  ${p.status === 'cancelled' ? '취소됨' : '취소'}
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join('');
 
         container.innerHTML = `
           <table>
             <thead>
-              <tr><th>TID</th><th>상품명</th><th>금액</th><th>상태</th><th>일시</th><th>액션</th></tr>
+              <tr><th>TID</th><th>방식</th><th>상품명</th><th>금액</th><th>상태</th><th>일시</th><th>액션</th></tr>
             </thead>
             <tbody>${rows}</tbody>
           </table>
