@@ -104,6 +104,14 @@
     });
     switchTab(initialTab);
 
+    function esc(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
     // --- 빌링키 탭: BID 표시 및 결제 ---
     const bid = params.get('bid') || '';
     document.getElementById('bidDisplay').textContent = bid || '(빌링키 없음 — 먼저 발급해주세요)';
@@ -131,7 +139,7 @@
         resultEl.classList.add('show');
         if (data.success) {
           resultEl.classList.add('success');
-          resultEl.innerHTML = `결제 성공!<br>TID: ${data.tid}<br>금액: ${data.amount.toLocaleString()}원<br><br><a class="link" href="/history">결제 내역 보기 →</a>`;
+          resultEl.innerHTML = `결제 성공!<br>TID: ${esc(data.tid)}<br>금액: ${data.amount.toLocaleString()}원<br><br><a class="link" href="/history">결제 내역 보기 →</a>`;
         } else {
           resultEl.classList.add('error');
           resultEl.textContent = `오류: ${data.message}`;
@@ -194,7 +202,7 @@
         resultEl.classList.add('show');
         if (data.success) {
           resultEl.classList.add('success');
-          resultEl.innerHTML = `결제 성공!<br>TID: ${data.tid}<br>금액: ${data.amount.toLocaleString()}원<br><br><a class="link" href="/history">결제 내역 보기 →</a>`;
+          resultEl.innerHTML = `결제 성공!<br>TID: ${esc(data.tid)}<br>금액: ${data.amount.toLocaleString()}원<br><br><a class="link" href="/history">결제 내역 보기 →</a>`;
         } else {
           resultEl.classList.add('error');
           resultEl.textContent = `오류: ${data.message}`;
