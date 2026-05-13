@@ -26,6 +26,14 @@
   <div id="tableContainer"></div>
 
   <script>
+    function esc(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
     async function loadHistory() {
       const container = document.getElementById('tableContainer');
       try {
@@ -41,9 +49,9 @@
           const methodLabel = { billing: '빌링키', card: '일반카드', directCard: '직접입력' }[p.method] || p.method || '-';
           return `
             <tr data-tid="${p.tid}">
-              <td style="font-size:0.8rem;color:#6b7280">${p.tid}</td>
+              <td style="font-size:0.8rem;color:#6b7280">${esc(p.tid)}</td>
               <td>${methodLabel}</td>
-              <td>${p.goodsName}</td>
+              <td>${esc(p.goodsName)}</td>
               <td>${p.amount.toLocaleString()}원</td>
               <td><span class="badge-${p.status}">${p.status === 'paid' ? '결제완료' : '취소됨'}</span></td>
               <td style="font-size:0.8rem;color:#6b7280">${new Date(p.createdAt).toLocaleString('ko-KR')}</td>
