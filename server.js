@@ -76,6 +76,7 @@ app.post('/api/payment/charge', async (req, res) => {
       amount: data.amount,
       goodsName,
       bid,
+      method: 'billing',
       status: 'paid',
       createdAt: new Date().toISOString(),
     });

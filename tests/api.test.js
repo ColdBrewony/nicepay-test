@@ -84,6 +84,7 @@ describe('POST /api/payment/charge', () => {
     expect(res.body.tid).toBe('NI_TID_001');
     expect(payments).toHaveLength(1);
     expect(payments[0].status).toBe('paid');
+    expect(payments[0].method).toBe('billing');
   });
 
   test('NicePay 오류 시 실패 응답 반환', async () => {
