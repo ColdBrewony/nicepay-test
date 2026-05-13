@@ -5,6 +5,7 @@ const path = require('path');
 
 const app = express();
 app.use(express.json());
+app.use(express.urlencoded({ extended: false }));
 app.use(express.static(path.join(__dirname, 'public')));
 
 // 인메모리 결제 내역 저장소
@@ -28,6 +29,11 @@ function encryptCardData({ cardNo, expYear, expMonth, idNo, cardPw }) {
   const encrypted = Buffer.concat([cipher.update(Buffer.from(plaintext, 'utf-8')), cipher.final()]);
   return encrypted.toString('hex');
 }
+
+// API: 설정 조회
+app.get('/api/config', (req, res) => {
+  res.json({ clientId: process.env.NICEPAY_CLIENT_ID });
+});
 
 // 정적 페이지 라우트
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));

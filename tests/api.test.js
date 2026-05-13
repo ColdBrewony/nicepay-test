@@ -174,3 +174,13 @@ describe('GET /api/payment/history', () => {
     expect(res.body[0].status).toBe('paid');
   });
 });
+
+// ─── 설정 ────────────────────────────────────────────────────────────────────
+
+describe('GET /api/config', () => {
+  test('clientId 반환', async () => {
+    const res = await request(app).get('/api/config');
+    expect(res.status).toBe(200);
+    expect(res.body.clientId).toBe('test_client_id');
+  });
+});
