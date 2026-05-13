@@ -28,6 +28,15 @@
     const amount = params.get('amount') || '0';
     const orderId = params.get('orderId') || '';
     const message = params.get('message') || '알 수 없는 오류';
+
+    function esc(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
     const box = document.getElementById('resultBox');
 
     if (status === 'success') {
@@ -35,8 +44,8 @@
         <div class="result-box success">
           <strong>결제 성공!</strong>
           <div class="detail">
-            TID: ${tid}<br>
-            주문번호: ${orderId}<br>
+            TID: ${esc(tid)}<br>
+            주문번호: ${esc(orderId)}<br>
             금액: ${Number(amount).toLocaleString()}원
           </div>
         </div>
@@ -46,7 +55,7 @@
       box.innerHTML = `
         <div class="result-box fail">
           <strong>결제 실패</strong>
-          <div class="detail">${message}</div>
+          <div class="detail">${esc(message)}</div>
         </div>
         <a class="btn" href="/pay?method=card">다시 시도 →</a>
       `;
