@@ -39,6 +39,7 @@ app.get('/api/config', (req, res) => {
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 app.get('/pay', (req, res) => res.sendFile(path.join(__dirname, 'public', 'pay.html')));
 app.get('/history', (req, res) => res.sendFile(path.join(__dirname, 'public', 'history.html')));
+app.get('/pay-result', (req, res) => res.sendFile(path.join(__dirname, 'public', 'pay-result.html')));
 
 // API: 빌링키 발급
 app.post('/api/billing/issue', async (req, res) => {
@@ -143,6 +144,38 @@ app.post('/api/payment/direct', async (req, res) => {
     res.json({ success: true, tid: data.tid, amount: data.amount, orderId: data.orderId });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// API: 카드 팝업 승인
+app.post('/api/payment/card/approve', async (req, res) => {
+  const { authToken, orderId, amount } = req.body;
+  try {
+    const response = await fetch(`${NICEPAY_BASE_URL}/v1/payments/${authToken}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: nicepayAuth() },
+      body: JSON.stringify({ orderId, amount: Number(amount) }),
+    });
+    const data = await response.json();
+    if (data.resultCode !== '0000') {
+      const msg = encodeURIComponent(data.resultMsg || '승인 실패');
+      return res.redirect(`/pay-result?status=fail&message=${msg}`);
+    }
+    payments.unshift({
+      tid: data.tid,
+      orderId: data.orderId,
+      amount: data.amount,
+      goodsName: '일반카드 결제',
+      bid: null,
+      method: 'card',
+      status: 'paid',
+      createdAt: new Date().toISOString(),
+    });
+    res.redirect(
+      `/pay-result?tid=${encodeURIComponent(data.tid)}&amount=${data.amount}&orderId=${encodeURIComponent(data.orderId)}&status=success`
+    );
+  } catch (err) {
+    res.redirect(`/pay-result?status=fail&message=${encodeURIComponent(err.message)}`);
   }
 });
 

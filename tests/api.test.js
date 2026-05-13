@@ -242,3 +242,49 @@ describe('POST /api/payment/direct', () => {
     expect(payments).toHaveLength(0);
   });
 });
+
+// ─── 카드 팝업 승인 ──────────────────────────────────────────────────────────
+
+describe('POST /api/payment/card/approve', () => {
+  test('card 승인 성공 → /pay-result 리다이렉트', async () => {
+    global.fetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        resultCode: '0000',
+        tid: 'NI_CARD_001',
+        orderId: 'CARD_ORDER_001',
+        amount: 20000,
+      }),
+    });
+
+    const res = await request(app)
+      .post('/api/payment/card/approve')
+      .type('form')
+      .send({ authToken: 'AUTH_TOKEN_001', orderId: 'CARD_ORDER_001', amount: '20000' });
+
+    expect(res.status).toBe(302);
+    expect(res.headers.location).toContain('/pay-result');
+    expect(res.headers.location).toContain('status=success');
+    expect(res.headers.location).toContain('tid=NI_CARD_001');
+    expect(payments).toHaveLength(1);
+    expect(payments[0].method).toBe('card');
+    expect(payments[0].status).toBe('paid');
+  });
+
+  test('NicePay 오류 시 실패 리다이렉트', async () => {
+    global.fetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ resultCode: '3001', resultMsg: '승인 실패' }),
+    });
+
+    const res = await request(app)
+      .post('/api/payment/card/approve')
+      .type('form')
+      .send({ authToken: 'BAD_TOKEN', orderId: 'CARD_FAIL_001', amount: '20000' });
+
+    expect(res.status).toBe(302);
+    expect(res.headers.location).toContain('/pay-result');
+    expect(res.headers.location).toContain('status=fail');
+    expect(payments).toHaveLength(0);
+  });
+});
