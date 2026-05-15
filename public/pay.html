@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>결제 - NicePay 데모</title>
-  <script src="https://sandbox-pay.nicepay.co.kr/v1/js/"></script>
+  <script src="https://pay.nicepay.co.kr/v1/js/"></script>
   <style>
     body { font-family: sans-serif; max-width: 520px; margin: 60px auto; padding: 0 20px; }
     h1 { font-size: 1.4rem; margin-bottom: 20px; }
@@ -70,14 +70,20 @@
   <!-- 탭 3: 직접 입력 (directCard) -->
   <div class="tab-panel" id="tab-direct">
     <form id="directPayForm">
-      <label>카드번호</label>
-      <input type="text" id="directCardNo" placeholder="4567890123456789" maxlength="16" required>
-      <label>유효기간 (YYMM)</label>
-      <input type="text" id="directCardExpire" placeholder="2612" maxlength="4" required>
-      <label>생년월일 6자리 (개인) / 사업자번호 10자리 (법인)</label>
-      <input type="text" id="directIdNo" placeholder="900101" maxlength="10" required>
-      <label>비밀번호 앞 2자리</label>
-      <input type="password" id="directCardPw" placeholder="11" maxlength="2" required>
+      <label>카드사</label>
+      <select id="directCardCode" required style="width:100%;padding:10px;margin-bottom:16px;border:1px solid #ccc;border-radius:6px;font-size:1rem;">
+        <option value="">카드사 선택</option>
+        <option value="04">삼성카드</option>
+        <option value="08">롯데카드</option>
+        <option value="11">BC카드</option>
+        <option value="12">국민카드</option>
+        <option value="14">신한카드</option>
+        <option value="15">현대카드</option>
+        <option value="21">하나카드</option>
+        <option value="22">씨티카드</option>
+      </select>
+      <label>할부 개월 (0 = 일시불)</label>
+      <input type="number" id="directCardQuota" placeholder="0" min="0" max="24" value="0" required>
       <label>상품명</label>
       <input type="text" id="directGoodsName" placeholder="테스트 상품" required>
       <label>결제 금액 (원)</label>
@@ -171,48 +177,37 @@
         amount: Number(document.getElementById('cardAmount').value),
         goodsName: document.getElementById('cardGoodsName').value.trim(),
         returnUrl: window.location.origin + '/api/payment/card/approve',
+        fnError: function(result) {
+          resultEl.className = 'result show error';
+          resultEl.textContent = `오류: [${esc(String(result.errorCode))}] ${esc(result.errorMsg)}`;
+        },
       });
     });
 
-    // --- directCard 탭: 직접 카드 입력 ---
-    document.getElementById('directPayForm').addEventListener('submit', async (e) => {
+    // --- directCard 탭: NicePay SDK directCard ---
+    document.getElementById('directPayForm').addEventListener('submit', (e) => {
       e.preventDefault();
-      const btn = document.getElementById('directPayBtn');
       const resultEl = document.getElementById('directResult');
-      btn.disabled = true; btn.textContent = '결제 처리 중...';
-      resultEl.className = 'result';
-
-      const cardExpire = document.getElementById('directCardExpire').value.trim();
-      try {
-        const res = await fetch('/api/payment/direct', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            cardNo: document.getElementById('directCardNo').value.trim(),
-            expYear: cardExpire.substring(0, 2),
-            expMonth: cardExpire.substring(2, 4),
-            idNo: document.getElementById('directIdNo').value.trim(),
-            cardPw: document.getElementById('directCardPw').value.trim(),
-            orderId: 'DIRECT_' + Date.now(),
-            amount: Number(document.getElementById('directAmount').value),
-            goodsName: document.getElementById('directGoodsName').value.trim(),
-          }),
-        });
-        const data = await res.json();
-        resultEl.classList.add('show');
-        if (data.success) {
-          resultEl.classList.add('success');
-          resultEl.innerHTML = `결제 성공!<br>TID: ${esc(data.tid)}<br>금액: ${data.amount.toLocaleString()}원<br><br><a class="link" href="/history">결제 내역 보기 →</a>`;
-        } else {
-          resultEl.classList.add('error');
-          resultEl.textContent = `오류: ${data.message}`;
-        }
-      } catch (err) {
-        resultEl.classList.add('show', 'error');
-        resultEl.textContent = `네트워크 오류: ${err.message}`;
-      } finally {
-        btn.disabled = false; btn.textContent = '결제하기';
+      if (!nicepayClientId) {
+        resultEl.className = 'result show error';
+        resultEl.textContent = '설정을 불러오는 중입니다. 잠시 후 다시 시도해주세요.';
+        return;
       }
+      const cardQuotaVal = document.getElementById('directCardQuota').value.trim();
+      AUTHNICE.requestPay({
+        clientId: nicepayClientId,
+        method: 'directCard',
+        orderId: 'DIRECT_' + Date.now(),
+        amount: Number(document.getElementById('directAmount').value),
+        goodsName: document.getElementById('directGoodsName').value.trim(),
+        cardCode: document.getElementById('directCardCode').value,
+        cardQuota: cardQuotaVal === '0' ? '00' : cardQuotaVal.padStart(2, '0'),
+        returnUrl: window.location.origin + '/api/payment/card/approve',
+        fnError: function(result) {
+          resultEl.className = 'result show error';
+          resultEl.textContent = `오류: [${esc(String(result.errorCode))}] ${esc(result.errorMsg)}`;
+        },
+      });
     });
   </script>
 </body>
